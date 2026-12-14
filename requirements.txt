@@ -4,3 +4,8 @@ pandas
 numpy
 plotly
 openpyxl
+xlrd
+scikit-learn
+scipy
+joblib
+reportlab
