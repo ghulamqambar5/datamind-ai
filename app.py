@@ -559,34 +559,197 @@ elif page == "AI Assistant":
 # MACHINE LEARNING
 # =====================================
 
+
+# =====================================
+# MACHINE LEARNING
+# =====================================
+
 elif page == "Machine Learning":
 
-    st.title("🧠 Machine Learning Workspace")
-
-    st.info(
-        "Automated model selection, training, testing, "
-        "and prediction will be developed in the next phase."
-    )
+    st.title("🧠 DataMind AI - Machine Learning")
 
     df = st.session_state.clean_data
 
     if df is None:
-        st.warning("Upload your dataset first.")
+        st.warning("Please upload a dataset first.")
+
+    elif len(df) < 5:
+        st.warning("At least 5 rows are required for model training.")
 
     else:
 
-        st.write("Current Dataset Shape:", df.shape)
+        st.subheader("Model Configuration")
 
-        numeric = df.select_dtypes(
-            include="number"
-        ).columns.tolist()
-
-        st.write("Available Numeric Features:", numeric)
-
-        st.write(
-            "Supported future tasks: Regression, "
-            "Classification and Clustering."
+        task = st.selectbox(
+            "Select Machine Learning Task",
+            ["Regression", "Classification"]
         )
+
+        target = st.selectbox(
+            "Select Target Column",
+            df.columns.tolist()
+        )
+
+        st.info(
+            "The target column is the value your model "
+            "will learn to predict."
+        )
+
+        if st.button("Train Machine Learning Model", type="primary"):
+
+            try:
+
+                data = df.copy()
+                data = data.replace([np.inf, -np.inf], np.nan)
+                data = data.dropna(subset=[target])
+
+                if len(data) < 5:
+                    st.error("Not enough valid rows for training.")
+                    st.stop()
+
+                X = data.drop(columns=[target])
+                y = data[target]
+
+                if X.shape[1] == 0:
+                    st.error("At least one feature column is required.")
+                    st.stop()
+
+                if task == "Regression":
+
+                    y = pd.to_numeric(y, errors="coerce")
+                    valid = y.notna()
+                    X = X.loc[valid]
+                    y = y.loc[valid]
+
+                    if y.nunique() < 2:
+                        st.error("Target must contain at least two different numeric values.")
+                        st.stop()
+
+                else:
+
+                    if y.nunique() < 2:
+                        st.error("Classification requires at least two different classes.")
+                        st.stop()
+
+                X = pd.get_dummies(X, dummy_na=True)
+                X = X.loc[:, X.notna().any()]
+
+                if X.shape[1] == 0:
+                    st.error("No usable feature columns found.")
+                    st.stop()
+
+                X_train, X_test, y_train, y_test = train_test_split(
+                    X,
+                    y,
+                    test_size=0.20,
+                    random_state=42
+                )
+
+                imputer = SimpleImputer(strategy="median")
+
+                X_train = imputer.fit_transform(X_train)
+                X_test = imputer.transform(X_test)
+
+                if task == "Regression":
+
+                    model = RandomForestRegressor(
+                        n_estimators=100,
+                        random_state=42
+                    )
+
+                    model.fit(X_train, y_train)
+                    predictions = model.predict(X_test)
+
+                    st.success("Regression Model Trained Successfully!")
+
+                    st.metric(
+                        "Mean Absolute Error (MAE)",
+                        round(mean_absolute_error(y_test, predictions), 3)
+                    )
+
+                    if len(y_test) >= 2:
+                        st.metric(
+                            "R2 Score",
+                            round(r2_score(y_test, predictions), 3)
+                        )
+
+                    results = pd.DataFrame({
+                        "Actual": y_test.values,
+                        "Predicted": predictions
+                    })
+
+                    st.subheader("Prediction Results")
+                    st.dataframe(results)
+
+                else:
+
+                    model = RandomForestClassifier(
+                        n_estimators=100,
+                        random_state=42
+                    )
+
+                    model.fit(X_train, y_train)
+                    predictions = model.predict(X_test)
+
+                    accuracy = accuracy_score(y_test, predictions)
+
+                    st.success("Classification Model Trained Successfully!")
+
+                    st.metric(
+                        "Model Accuracy",
+                        f"{accuracy * 100:.2f}%"
+                    )
+
+                    st.subheader("Classification Report")
+
+                    report = classification_report(
+                        y_test,
+                        predictions,
+                        zero_division=0,
+                        output_dict=False
+                    )
+
+                    st.text(report)
+
+                    matrix = confusion_matrix(
+                        y_test,
+                        predictions,
+                        labels=model.classes_
+                    )
+
+                    st.subheader("Confusion Matrix")
+
+                    st.dataframe(
+                        pd.DataFrame(
+                            matrix,
+                            index=model.classes_,
+                            columns=model.classes_
+                        )
+                    )
+
+                    results = pd.DataFrame({
+                        "Actual": y_test.values,
+                        "Predicted": predictions
+                    })
+
+                    st.subheader("Prediction Results")
+                    st.dataframe(results)
+
+                st.session_state.ml_model = model
+                st.session_state.ml_imputer = imputer
+                st.session_state.ml_features = X.columns.tolist()
+
+                st.download_button(
+                    "Download Prediction Results",
+                    results.to_csv(index=False).encode("utf-8-sig"),
+                    "ML_Predictions.csv",
+                    "text/csv"
+                )
+
+            except Exception as error:
+
+                st.error(f"Model Training Error: {error}")
+
 
 # =====================================
 # REPORTS
