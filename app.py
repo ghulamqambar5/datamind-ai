@@ -555,10 +555,6 @@ elif page == "AI Assistant":
             for task in st.session_state.tasks:
                 st.write("•", task)
 
-# =====================================
-# MACHINE LEARNING
-# =====================================
-
 
 # =====================================
 # MACHINE LEARNING
